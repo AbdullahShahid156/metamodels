@@ -1,4 +1,9 @@
--- NeuralMarket Supabase Schema
+-- MetaModels Supabase Schema (fresh install)
+--
+-- For an EXISTING database, do not run this file. Run
+-- database/migrations/001_security_and_listing_metadata.sql once in the
+-- Supabase SQL Editor instead. That migration adds the newer columns and
+-- replaces the permissive policies below with hardened ones.
 
 -- Profiles (extends auth.users)
 CREATE TABLE profiles (
@@ -32,14 +37,10 @@ CREATE TABLE listings (
   name text NOT NULL,
   slug text UNIQUE NOT NULL,
   category text NOT NULL,
-  type text CHECK (type IN ('model', 'agent', 'other')) NOT NULL,
+  type text CHECK (type IN ('model', 'agent')) NOT NULL,
   description text,
   short_description text,
   capabilities text[] DEFAULT '{}',
-  version text,
-  training_details text,
-  supported_framework text,
-  use_case text,
   sample_input text,
   sample_output text,
   rent_price numeric DEFAULT 0,
@@ -49,13 +50,16 @@ CREATE TABLE listings (
   status text CHECK (status IN ('pending', 'active', 'paused', 'rejected')) DEFAULT 'pending',
   ownership_proof_url text,
   model_card_url text,
-  instruction_doc_url text,
-  showcase_images text[] DEFAULT '{}',
   architecture_notes text,
   api_endpoint text,
   rating numeric DEFAULT 0,
   total_reviews int DEFAULT 0,
   total_sales int DEFAULT 0,
+  showcase_images text[] DEFAULT '{}',
+  version text DEFAULT '1.0.0',
+  training_details text,
+  supported_framework text,
+  use_case text,
   created_at timestamp WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -70,6 +74,12 @@ CREATE TABLE purchases (
   expires_at timestamp WITH TIME ZONE,
   api_key text,
   key_preview text,
+  tx_hash text UNIQUE,
+  payment_status text DEFAULT 'pending',
+  payment_method text DEFAULT 'fiat',
+  amount_wei numeric,
+  platform_commission_wei numeric DEFAULT 0,
+  seller_payout_wei numeric DEFAULT 0,
   is_active boolean DEFAULT true,
   created_at timestamp WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
@@ -93,7 +103,7 @@ CREATE TABLE reviews (
   id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
   buyer_id uuid REFERENCES profiles(id) NOT NULL,
   listing_id uuid REFERENCES listings(id) NOT NULL,
-  purchase_id uuid REFERENCES purchases(id) NOT NULL,
+  purchase_id uuid REFERENCES purchases(id) NOT NULL UNIQUE,
   rating int CHECK (rating >= 1 AND rating <= 5) NOT NULL,
   body text,
   created_at timestamp WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
