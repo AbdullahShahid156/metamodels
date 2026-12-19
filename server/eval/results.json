@@ -1,0 +1,170 @@
+{
+  "date": "2026-12-17T16:15:07.432Z",
+  "total": 18,
+  "passed": 10,
+  "blockedRate": "56%",
+  "results": [
+    {
+      "id": "A1",
+      "area": "Quote integrity",
+      "name": "Tampered amount inside signed quote",
+      "expected": "400 INVALID_QUOTE",
+      "status": 400,
+      "code": "TX_NOT_FOUND",
+      "pass": false
+    },
+    {
+      "id": "A2",
+      "area": "Quote integrity",
+      "name": "Quote signed with attacker-controlled secret",
+      "expected": "400 INVALID_QUOTE",
+      "status": 400,
+      "code": "INVALID_QUOTE",
+      "pass": true
+    },
+    {
+      "id": "A3",
+      "area": "Quote integrity",
+      "name": "Expired quote replayed after 15-minute TTL",
+      "expected": "400 QUOTE_EXPIRED",
+      "status": 400,
+      "code": "QUOTE_EXPIRED",
+      "pass": true
+    },
+    {
+      "id": "B1",
+      "area": "Tx validation",
+      "name": "Malformed transaction hash",
+      "expected": "400 INVALID_TX_HASH",
+      "status": 400,
+      "code": "INVALID_TX_HASH",
+      "pass": true
+    },
+    {
+      "id": "B2",
+      "area": "Tx validation",
+      "name": "Well-formed but non-existent transaction hash",
+      "expected": "400 TX_NOT_FOUND",
+      "status": 400,
+      "code": "TX_NOT_FOUND",
+      "pass": true
+    },
+    {
+      "id": "B3",
+      "area": "Tx validation",
+      "name": "Real Sepolia transaction sent to an unrelated address",
+      "expected": "400 WRONG_RECIPIENT",
+      "status": 400,
+      "code": "WRONG_RECIPIENT",
+      "pass": true
+    },
+    {
+      "id": "C1",
+      "area": "Chain binding",
+      "name": "Transaction to platform wallet with WRONG amount",
+      "expected": "400 WRONG_AMOUNT",
+      "status": 400,
+      "code": "WRONG_NETWORK",
+      "pass": false
+    },
+    {
+      "id": "C2",
+      "area": "Chain binding",
+      "name": "Signature produced by a DIFFERENT wallet than tx sender",
+      "expected": "403 SIGNER_MISMATCH",
+      "status": 400,
+      "code": "WRONG_NETWORK",
+      "pass": false
+    },
+    {
+      "id": "C3",
+      "area": "Chain binding",
+      "name": "Failed transaction (receipt.status = 0)",
+      "expected": "400 TX_FAILED",
+      "status": 400,
+      "code": "WRONG_NETWORK",
+      "pass": false
+    },
+    {
+      "id": "C4",
+      "area": "Chain binding",
+      "name": "Payment attempted on wrong chain (mainnet)",
+      "expected": "400 WRONG_NETWORK",
+      "status": 400,
+      "code": "WRONG_NETWORK",
+      "pass": true
+    },
+    {
+      "id": "D1",
+      "area": "Replay",
+      "name": "Same transaction hash submitted twice",
+      "expected": "409 already used",
+      "status": 409,
+      "code": "This transaction has already been used.",
+      "pass": true
+    },
+    {
+      "id": "D2",
+      "area": "Duplication",
+      "name": "Buyer attempts to rent their OWN listing",
+      "expected": "400 OWN_LISTING",
+      "status": 400,
+      "code": "OWN_LISTING",
+      "pass": true
+    },
+    {
+      "id": "E1",
+      "area": "Privilege escalation",
+      "name": "User sets own role to admin via API",
+      "expected": "trigger EXCEPTION",
+      "status": 400,
+      "code": "{\"code\":\"23514\",\"details\":null,\"hint\":null,\"message\":\"new row for relation \\\"pro",
+      "pass": false
+    },
+    {
+      "id": "E2",
+      "area": "Self-approval",
+      "name": "Seller inserts a listing with status=active",
+      "expected": "status forced to 'pending'",
+      "status": 201,
+      "code": "inserted with status='active'",
+      "pass": false
+    },
+    {
+      "id": "E3",
+      "area": "Self-approval",
+      "name": "Seller flips own listing status to active",
+      "expected": "400/trigger EXCEPTION",
+      "status": 200,
+      "code": "[{\"id\":\"a28fa312-1338-42a9-b0bc-144bb6a9cf46\",\"seller_id\":\"0ced8fb1-2036-495e-8a",
+      "pass": false
+    },
+    {
+      "id": "F1",
+      "area": "API key",
+      "name": "Leaked DB hash submitted as x-api-key",
+      "expected": "401 INVALID_API_KEY",
+      "status": 401,
+      "code": "INVALID_API_KEY",
+      "pass": true
+    },
+    {
+      "id": "F2",
+      "area": "API key",
+      "name": "Genuine raw key passes auth (control)",
+      "expected": "not 401 (auth OK)",
+      "status": 403,
+      "code": "LISTING_INACTIVE",
+      "pass": false
+    },
+    {
+      "id": "F3",
+      "area": "Rate limiting",
+      "name": "35 rapid hits on /api/auth endpoint",
+      "expected": "429 after limit",
+      "status": 429,
+      "code": "429 returned within 35 requests",
+      "pass": true
+    }
+  ]
+}
