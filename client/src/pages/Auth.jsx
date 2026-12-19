@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
@@ -11,25 +11,33 @@ import toast from 'react-hot-toast';
 export const Auth = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, profile, loading } = useAuth();
   
   const initialMode = searchParams.get('mode') === 'register' ? 'register' : 'login';
   const [isLogin, setIsLogin] = useState(initialMode === 'login');
   const [resetStep, setResetStep] = useState(0); // 0=none, 1=email, 2=code
   const [verifyStep, setVerifyStep] = useState(false); // true = show OTP verification after signup
-  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [authError, setAuthError] = useState(null);
   const [resendCooldown, setResendCooldown] = useState(0);
 
+  // Role-based redirect helper
+  const getDashboardRoute = useCallback(() => {
+    const role = profile?.role || user?.user_metadata?.role || 'buyer';
+    const isAdmin = profile?.is_admin === true || role === 'admin';
+    if (isAdmin) return '/admin';
+    if (role === 'seller' || role === 'both') return '/seller/dashboard';
+    return '/marketplace';
+  }, [user, profile]);
+
   useEffect(() => {
-    if (user) {
-      if (user.email?.toLowerCase() === 'admin@metamodels.com') {
-        navigate('/admin');
-      } else {
-        navigate('/marketplace');
-      }
-    }
-  }, [user, navigate]);
+    if (!user || loading) return;
+    // Small delay to ensure profile has fully loaded from Supabase
+    const timer = setTimeout(() => {
+      navigate(getDashboardRoute(), { replace: true });
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [user, profile, loading, navigate, getDashboardRoute]);
 
   // Resend cooldown timer
   useEffect(() => {
@@ -60,7 +68,7 @@ export const Auth = () => {
       setAuthError("Please enter your email first.");
       return;
     }
-    setLoading(true);
+    setSubmitting(true);
     setAuthError(null);
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(formData.email);
@@ -70,13 +78,13 @@ export const Auth = () => {
     } catch (err) {
       setAuthError(err.message);
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
   const handlePasswordUpdate = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    setSubmitting(true);
     setAuthError(null);
     try {
       const { error: verifyError } = await supabase.auth.verifyOtp({
@@ -92,18 +100,18 @@ export const Auth = () => {
       if (updateError) throw updateError;
       
       toast.success("Password updated successfully!");
-      navigate('/marketplace');
+      navigate(getDashboardRoute());
     } catch (err) {
       setAuthError(err.message);
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
   // Handle email verification OTP after signup
   const handleVerifySignup = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    setSubmitting(true);
     setAuthError(null);
 
     try {
@@ -125,12 +133,12 @@ export const Auth = () => {
       
       if (signInError && signInError.message !== 'User already registered') throw signInError;
       
-      navigate('/marketplace');
+      navigate(getDashboardRoute());
     } catch (err) {
       console.error("Verify error:", err);
       setAuthError(err.message || "Invalid or expired code.");
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
@@ -155,7 +163,7 @@ export const Auth = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    setSubmitting(true);
     setAuthError(null);
 
     try {
@@ -166,11 +174,7 @@ export const Auth = () => {
         });
         if (error) throw error;
         toast.success("Welcome back!");
-        if (formData.email.toLowerCase() === 'admin@metamodels.com') {
-          navigate('/admin');
-        } else {
-          navigate('/marketplace');
-        }
+        // Role-based redirect handled by the useEffect below after profile loads
       } else {
         // Register natively via Supabase client to trigger the automated verification email
         const { data, error } = await supabase.auth.signUp({
@@ -183,16 +187,22 @@ export const Auth = () => {
             }
           }
         });
-        
-        if (error) {
-          if (error.message.includes('already registered')) {
-            throw new Error('This email is already registered. Please sign in instead.');
-          }
-          throw error;
+
+        if (error) throw error;
+
+        // Supabase returns an empty identities array for an existing account.
+        if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          throw new Error('An account with this email already exists. Try signing in instead.');
+        }
+
+        if (data?.session) {
+          toast.success('Account created. Welcome!');
+          navigate('/marketplace');
+          return;
         }
 
         toast.success("Verification code sent to your email!");
-        
+
         // Switch to verification step
         setVerifyStep(true);
       }
@@ -201,7 +211,7 @@ export const Auth = () => {
       setAuthError(err.message || "An unexpected error occurred.");
       toast.error(err.message);
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
@@ -304,9 +314,9 @@ export const Auth = () => {
                     maxLength={8}
                   />
 
-                  <Button type="submit" className="w-full py-3 text-base gap-2" disabled={loading}>
+                  <Button type="submit" className="w-full py-3 text-base gap-2" disabled={submitting}>
                     <ShieldCheck size={18} />
-                    {loading ? 'Verifying...' : 'Verify & Sign In'}
+                    {submitting ? 'Verifying...' : 'Verify & Sign In'}
                   </Button>
 
                   <div className="text-center space-y-3 pt-2">
@@ -369,8 +379,8 @@ export const Auth = () => {
                     placeholder="name@domain.com"
                   />
 
-                  <Button type="submit" className="w-full py-3 text-base" disabled={loading}>
-                    {loading ? 'Sending...' : 'Send Recovery Code'}
+                  <Button type="submit" className="w-full py-3 text-base" disabled={submitting}>
+                    {submitting ? 'Sending...' : 'Send Recovery Code'}
                   </Button>
 
                   <div className="text-center mt-4">
@@ -427,8 +437,8 @@ export const Auth = () => {
                     placeholder="••••••••"
                   />
 
-                  <Button type="submit" className="w-full py-3 text-base mt-2" disabled={loading}>
-                    {loading ? 'Updating...' : 'Update Password & Login'}
+                  <Button type="submit" className="w-full py-3 text-base mt-2" disabled={submitting}>
+                    {submitting ? 'Updating...' : 'Update Password & Login'}
                   </Button>
                 </form>
               </motion.div>
@@ -496,28 +506,30 @@ export const Auth = () => {
                   {!isLogin && (
                     <div className="space-y-2.5 pt-1">
                       <label className="text-sm font-medium text-[#94a3b8]">I want to:</label>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-3 gap-2" role="group" aria-label="Account type">
                         {['buyer', 'seller', 'both'].map((r) => (
-                          <div 
+                          <button
                             key={r}
+                            type="button"
+                            aria-pressed={formData.role === r}
                             onClick={() => setFormData({ ...formData, role: r })}
                             className={`
-                              cursor-pointer rounded-xl border p-3 text-center transition-all duration-200
-                              ${formData.role === r 
-                                ? 'border-[#E2B340]/40 bg-[#E2B340]/10 text-[#F0D060] shadow-[0_0_15px_rgba(99,102,241,0.15)]' 
+                              cursor-pointer rounded-xl border p-3 text-center transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E2B340]/60
+                              ${formData.role === r
+                                ? 'border-[#E2B340]/40 bg-[#E2B340]/10 text-[#F0D060] shadow-[0_0_15px_rgba(226,179,64,0.15)]'
                                 : 'border-white/[0.06] bg-white/[0.02] text-[#94a3b8] hover:border-white/[0.12] hover:bg-white/[0.04]'
                               }
                             `}
                           >
                             <span className="capitalize text-sm font-semibold">{r}</span>
-                          </div>
+                          </button>
                         ))}
                       </div>
                     </div>
                   )}
 
-                  <Button type="submit" className="w-full mt-6 py-3 text-base" disabled={loading}>
-                    {loading ? 'Processing...' : (isLogin ? 'Sign In' : 'Create Account')}
+                  <Button type="submit" className="w-full mt-6 py-3 text-base" disabled={submitting}>
+                    {submitting ? 'Processing...' : (isLogin ? 'Sign In' : 'Create Account')}
                   </Button>
                 </form>
               </motion.div>

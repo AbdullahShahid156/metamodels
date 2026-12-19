@@ -4,9 +4,10 @@ import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
 import { Input } from '../components/ui/Input';
-import { Settings, Trash2, Edit2, Play, Pause, Plus, ShoppingBag, Loader2, X, ImagePlus } from 'lucide-react';
+import { Settings, Trash2, Edit2, Play, Pause, Plus, ShoppingBag, Loader2, X, ImagePlus, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabaseClient';
+import { InferencePlayground } from '../components/marketplace/InferencePlayground';
 import toast from 'react-hot-toast';
 
 const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
@@ -19,6 +20,7 @@ export const ManageListings = () => {
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState({ isOpen: false, id: null, name: '' });
+  const [runListing, setRunListing] = useState(null);
 
   useEffect(() => {
     fetchMyListings();
@@ -72,7 +74,7 @@ export const ManageListings = () => {
         const error = await response.json();
         toast.error(error.error || 'Update failed');
       }
-    } catch (err) {
+    } catch {
       toast.error('Network error');
     }
   };
@@ -101,12 +103,13 @@ export const ManageListings = () => {
         const error = await response.json();
         toast.error(error.error || 'Delete failed');
       }
-    } catch (err) {
+    } catch {
       toast.error('Network error');
     }
   };
 
   const handleEditClick = (item) => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
     setEditingListing({ ...item, showcase_images: item.showcase_images || [] });
     setIsEditModalOpen(true);
   };
@@ -185,7 +188,11 @@ export const ManageListings = () => {
           description: editingListing.description,
           rent_price: parseFloat(editingListing.rent_price) || 0,
           buy_price: parseFloat(editingListing.buy_price) || 0,
-          showcase_images: editingListing.showcase_images || []
+          showcase_images: editingListing.showcase_images || [],
+          version: editingListing.version || '1.0.0',
+          training_details: editingListing.training_details || null,
+          supported_framework: editingListing.supported_framework || null,
+          use_case: editingListing.use_case || null
         })
       });
 
@@ -198,7 +205,7 @@ export const ManageListings = () => {
         const error = await response.json();
         toast.error(error.error || 'Update failed');
       }
-    } catch (err) {
+    } catch {
       toast.error('Network error');
     } finally {
       setIsSaving(false);
@@ -280,6 +287,13 @@ export const ManageListings = () => {
                     <td className="p-4 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button 
+                          onClick={() => setRunListing(item)}
+                          className="p-1.5 rounded-lg bg-[#E2B340]/10 hover:bg-[#E2B340]/20 text-[#F0D060] transition-colors tooltip-trigger"
+                          title="Run this model live"
+                        >
+                          <Zap size={16} />
+                        </button>
+                        <button 
                           onClick={() => toggleStatus(item)}
                           disabled={item.status === 'pending' || item.status === 'rejected'}
                           className={`p-1.5 rounded-lg transition-colors tooltip-trigger ${
@@ -354,6 +368,38 @@ export const ManageListings = () => {
                 type="number"
                 value={editingListing.buy_price} 
                 onChange={e => setEditingListing({...editingListing, buy_price: e.target.value})}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <Input
+                label="Version"
+                value={editingListing.version || ''}
+                placeholder="1.0.0"
+                onChange={e => setEditingListing({...editingListing, version: e.target.value})}
+              />
+              <Input
+                label="Supported Framework"
+                value={editingListing.supported_framework || ''}
+                placeholder="PyTorch, GGUF, ONNX…"
+                onChange={e => setEditingListing({...editingListing, supported_framework: e.target.value})}
+              />
+            </div>
+
+            <Input
+              label="Use Case"
+              value={editingListing.use_case || ''}
+              placeholder="What is this model best used for?"
+              onChange={e => setEditingListing({...editingListing, use_case: e.target.value})}
+            />
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-[#94a3b8]">Training Details</label>
+              <textarea
+                className="w-full bg-white/[0.03] border border-white/[0.08] rounded-xl px-4 py-3 text-white placeholder:text-[#6B7280] focus:outline-none focus:ring-2 focus:ring-[#E2B340]/50 transition-all min-h-[90px]"
+                value={editingListing.training_details || ''}
+                placeholder="Dataset, parameter count, fine-tuning notes…"
+                onChange={e => setEditingListing({...editingListing, training_details: e.target.value})}
               />
             </div>
             
@@ -455,6 +501,17 @@ export const ManageListings = () => {
             </Button>
           </div>
         </div>
+      </Modal>
+      {/* Live inference preview for the seller */}
+      <Modal
+        isOpen={!!runListing}
+        onClose={() => setRunListing(null)}
+        title={`Run ${runListing?.name || 'Model'}`}
+        className="max-w-3xl"
+      >
+        {runListing && (
+          <InferencePlayground listingId={runListing.id} model={runListing} />
+        )}
       </Modal>
     </motion.div>
   );

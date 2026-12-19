@@ -19,10 +19,6 @@ export const Navbar = () => {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [location.pathname]);
-
   const handleLogout = async () => {
     await signOut();
     navigate('/');
@@ -223,6 +219,21 @@ export const Navbar = () => {
                         <Avatar src={profile?.avatar_url} alt={profile?.display_name || user.email} size="sm" />
                         <span className="text-white font-medium">{profile?.display_name || user.email}</span>
                       </Link>
+                      {profile?.is_admin && (
+                        <Link to="/admin" className="flex items-center gap-2 px-4 py-3 rounded-xl text-[#E2B340] hover:bg-white/[0.04] transition-colors">
+                          <ShieldAlert size={16} /> Admin Panel
+                        </Link>
+                      )}
+                      {!profile?.is_admin && (profile?.role === 'seller' || profile?.role === 'both') && (
+                        <Link to="/seller/dashboard" className="flex items-center gap-2 px-4 py-3 rounded-xl text-[#94A3B8] hover:text-white hover:bg-white/[0.04] transition-colors">
+                          <LayoutDashboard size={16} /> Seller Dashboard
+                        </Link>
+                      )}
+                      {!profile?.is_admin && (profile?.role === 'buyer' || profile?.role === 'both') && (
+                        <Link to="/purchases" className="flex items-center gap-2 px-4 py-3 rounded-xl text-[#94A3B8] hover:text-white hover:bg-white/[0.04] transition-colors">
+                          <ShoppingBag size={16} /> My Purchases
+                        </Link>
+                      )}
                       <button
                         onClick={handleLogout}
                         className="w-full text-left px-4 py-3 rounded-xl text-[#F87171] hover:bg-[#F87171]/10 transition-colors cursor-pointer flex items-center gap-2"

@@ -14,13 +14,17 @@ export const AdminDashboard = () => {
   const [loadingListings, setLoadingListings] = useState(true);
   const [stats, setStats] = useState(null);
   const [pendingListings, setPendingListings] = useState([]);
-  const [actionLoading, setActionLoading] = useState(null);
   const [selectedListing, setSelectedListing] = useState(null);
   const [confirmAction, setConfirmAction] = useState({ isOpen: false, id: null, action: null });
+  const [cryptoPayments, setCryptoPayments] = useState([]);
+  const [sellers, setSellers] = useState([]);
+  const [activeTab, setActiveTab] = useState('approvals');
 
   useEffect(() => {
     fetchStats();
     fetchPendingListings();
+    fetchCryptoPayments();
+    fetchSellers();
     
     const interval = setInterval(() => {
       fetchStats();
@@ -28,6 +32,29 @@ export const AdminDashboard = () => {
     }, 15000);
     return () => clearInterval(interval);
   }, []);
+
+  const fetchCryptoPayments = async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch(`${apiBase}/admin/crypto-payments`, {
+        headers: { 'Authorization': `Bearer ${session.access_token}` }
+      });
+      const data = await res.json();
+      setCryptoPayments(data || []);
+    } catch { toast.error("Failed to load crypto payments"); }
+  };
+
+  const fetchSellers = async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch(`${apiBase}/admin/sellers`, {
+        headers: { 'Authorization': `Bearer ${session.access_token}` }
+      });
+      const data = await res.json();
+      // Ensure data is always an array
+      setSellers(Array.isArray(data) ? data : []);
+    } catch { toast.error("Failed to load sellers"); }
+  };
 
   const fetchStats = async () => {
     try {
@@ -40,7 +67,7 @@ export const AdminDashboard = () => {
       if (res.ok) {
         setStats(await res.json());
       }
-    } catch (err) {
+    } catch {
       console.error('Failed to fetch admin stats');
     } finally {
       setLoadingStats(false);
@@ -58,7 +85,7 @@ export const AdminDashboard = () => {
       if (res.ok) {
         setPendingListings(await res.json());
       }
-    } catch (err) {
+    } catch {
       console.error('Failed to fetch pending listings');
     } finally {
       setLoadingListings(false);
@@ -73,7 +100,6 @@ export const AdminDashboard = () => {
     const { id, action } = confirmAction;
     setConfirmAction({ isOpen: false, id: null, action: null });
     
-    setActionLoading(id);
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const res = await fetch(`${apiBase}/admin/listings/${id}/${action}`, {
@@ -92,10 +118,8 @@ export const AdminDashboard = () => {
         const errData = await res.json();
         toast.error(errData.error || `Failed to ${action} listing`);
       }
-    } catch (err) {
+    } catch {
       toast.error('Network error');
-    } finally {
-      setActionLoading(null);
     }
   };
 
@@ -115,9 +139,10 @@ export const AdminDashboard = () => {
 
       {/* Stats Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
+        {/* Stats Row - Removed Platform Earnings */}
         <StatCard 
           icon={<DollarSign size={22} />} 
-          label="Total Platform Revenue" 
+          label="Total Gross Sales" 
           value={loadingStats ? '...' : `$${(stats?.totalRevenue || 0).toLocaleString()}`} 
           color="from-[#10b981]/20 to-[#10b981]/5" 
           iconColor="text-[#34d399]" 
@@ -145,7 +170,67 @@ export const AdminDashboard = () => {
         />
       </div>
 
-      {/* Pending Approvals Table */}
+        {/* Tabs */}
+      <div className="border-b border-white/[0.06] mb-8 flex gap-1">
+        {[
+          { id: 'approvals', label: 'Pending Approvals' },
+          { id: 'crypto', label: 'Crypto Payments' },
+          { id: 'sellers', label: 'Seller Insights' },
+          { id: 'earnings', label: 'Platform Earnings' }
+        ].map(tab => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`pb-3.5 px-4 text-sm font-medium transition-all relative cursor-pointer ${
+              activeTab === tab.id ? 'text-white' : 'text-[#64748b] hover:text-[#94a3b8]'
+            }`}
+          >
+            {tab.label}
+            {activeTab === tab.id && (
+              <motion.div
+                layoutId="adminTab"
+                className="absolute bottom-0 left-1 right-1 h-[2px] bg-gradient-to-r from-[#E2B340] to-[#8B8CF8] rounded-full"
+              />
+            )}
+          </button>
+        ))}
+      </div>
+
+      {/* ... (keep existing approvals/crypto tabs) ... */}
+
+      {activeTab === 'earnings' && (
+        <div className="glass-card-static">
+          <h2 className="text-lg font-bold text-white mb-6">Platform Earnings Report</h2>
+          <div className="mb-6 p-4 bg-[#E2B340]/10 border border-[#E2B340]/20 rounded-xl">
+             <span className="text-[#94a3b8] text-sm uppercase tracking-wide">Total Earnings</span>
+             <div className="text-3xl font-bold text-[#F0D060]">
+               {(cryptoPayments.reduce((acc, p) => acc + (parseFloat(p.platform_commission_wei || 0) / 1e18), 0)).toFixed(6)} ETH
+             </div>
+          </div>
+          <table className="w-full text-left">
+            <thead>
+              <tr className="text-xs text-[#94a3b8] uppercase">
+                <th className="p-4">Date</th>
+                <th className="p-4">Transaction Hash</th>
+                <th className="p-4">Listing</th>
+                <th className="p-4">Commission (ETH)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cryptoPayments.map(p => (
+                <tr key={p.id} className="border-t border-white/[0.04]">
+                  <td className="p-4 text-sm text-white">{new Date(p.created_at).toLocaleDateString()}</td>
+                  <td className="p-4 font-mono text-[#8B8CF8] text-xs truncate max-w-[150px]"><a href={`https://sepolia.etherscan.io/tx/${p.tx_hash}`} target="_blank" rel="noreferrer" className="hover:underline">{p.tx_hash}</a></td>
+                  <td className="p-4 text-sm text-white">{p.listings?.name}</td>
+                  <td className="p-4 text-sm text-[#E2B340]">{(parseFloat(p.platform_commission_wei || 0) / 1e18).toFixed(6)} ETH</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {activeTab === 'approvals' && (
       <div className="glass-card-static overflow-hidden">
         <div className="px-6 py-5 border-b border-white/[0.04] bg-white/[0.01]">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -153,15 +238,10 @@ export const AdminDashboard = () => {
             <Badge variant="warning" className="ml-2">{pendingListings.length}</Badge>
           </h2>
         </div>
-        
         {loadingListings ? (
-          <div className="p-12 flex justify-center">
-            <Loader2 className="animate-spin text-[#E2B340]" size={28} />
-          </div>
+          <div className="p-12 flex justify-center"><Loader2 className="animate-spin text-[#E2B340]" size={28} /></div>
         ) : pendingListings.length === 0 ? (
-          <div className="p-12 text-center text-[#6B7280]">
-            No pending models waiting for approval.
-          </div>
+          <div className="p-12 text-center text-[#6B7280]">No pending models waiting for approval.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -175,56 +255,15 @@ export const AdminDashboard = () => {
               </thead>
               <tbody>
                 {pendingListings.map(item => (
-                  <tr key={item.id} className="border-b border-white/[0.04] hover:bg-white/[0.01] transition-colors">
+                  <tr key={item.id} className="border-b border-white/[0.04] hover:bg-white/[0.01]">
                     <td className="p-4">
                       <div className="font-semibold text-white">{item.name}</div>
-                      <div className="text-xs text-[#6B7280] mt-0.5 line-clamp-1 max-w-[300px]">{item.short_description || item.description}</div>
                       <Badge variant="secondary" className="mt-2 !text-[10px]">{item.category}</Badge>
                     </td>
-                    <td className="p-4">
-                      <div className="flex items-center gap-2">
-                        <img src={item.profiles?.avatar_url || `https://api.dicebear.com/7.x/avataaars/svg?seed=${item.seller_id}`} className="w-6 h-6 rounded-full bg-white/10" alt="seller" />
-                        <span className="text-sm text-white">{item.profiles?.display_name || 'Unknown'}</span>
-                      </div>
-                    </td>
-                    <td className="p-4 text-sm font-medium">
-                      <div className="flex flex-col gap-1">
-                        {item.rent_price > 0 && (
-                          <span className="text-[#fbbf24]">${item.rent_price}<span className="text-[#6B7280] text-xs">/day</span></span>
-                        )}
-                        {item.buy_price > 0 && (
-                          <span className="text-[#34d399]">${item.buy_price}<span className="text-[#6B7280] text-xs"> buy</span></span>
-                        )}
-                      </div>
-                    </td>
+                    <td className="p-4 text-sm text-white">{item.profiles?.display_name}</td>
+                    <td className="p-4 text-sm text-[#F0D060]">${item.rent_price || item.buy_price}</td>
                     <td className="p-4 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button 
-                          variant="secondary"
-                          size="sm"
-                          className="bg-[#1C2035] hover:bg-white/[0.05] border border-white/[0.08] text-white py-1.5 px-3 h-auto"
-                          onClick={() => setSelectedListing(item)}
-                        >
-                          <Eye size={14} className="mr-1.5" /> View Details
-                        </Button>
-                        <Button 
-                          variant="secondary"
-                          size="sm"
-                          className="bg-red-500/10 text-red-400 hover:bg-red-500/20 hover:text-red-300 border border-red-500/20 py-1.5 px-3 h-auto"
-                          onClick={() => handleAction(item.id, 'reject')}
-                          disabled={actionLoading === item.id}
-                        >
-                          {actionLoading === item.id ? <Loader2 size={14} className="animate-spin" /> : <XCircle size={14} className="mr-1.5" />} Reject
-                        </Button>
-                        <Button 
-                          size="sm"
-                          className="bg-[#10b981] hover:bg-[#059669] text-white py-1.5 px-3 h-auto shadow-none"
-                          onClick={() => handleAction(item.id, 'approve')}
-                          disabled={actionLoading === item.id}
-                        >
-                          {actionLoading === item.id ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={14} className="mr-1.5" />} Approve
-                        </Button>
-                      </div>
+                       <Button size="sm" onClick={() => setSelectedListing(item)}>View Details</Button>
                     </td>
                   </tr>
                 ))}
@@ -233,6 +272,56 @@ export const AdminDashboard = () => {
           </div>
         )}
       </div>
+      )}
+
+      {activeTab === 'crypto' && (
+        <div className="glass-card-static overflow-hidden">
+          <h2 className="text-lg font-bold text-white p-6">Cryptocurrency Payment History</h2>
+          <table className="w-full text-left">
+            <thead>
+              <tr className="text-xs text-[#94a3b8] uppercase">
+                <th className="p-4">Tx Hash</th>
+                <th className="p-4">Buyer</th>
+                <th className="p-4">Model</th>
+                <th className="p-4">Amount</th>
+                <th className="p-4">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {cryptoPayments.map(p => (
+                <tr key={p.id} className="border-t border-white/[0.04] text-sm text-white">
+                  <td className="p-4 font-mono truncate max-w-[150px]"><a href={`https://sepolia.etherscan.io/tx/${p.tx_hash}`} target="_blank" className="text-[#8B8CF8]">{p.tx_hash}</a></td>
+                  <td className="p-4">{p.profiles?.display_name}</td>
+                  <td className="p-4">{p.listings?.name}</td>
+                  <td className="p-4">{p.amount_wei} Wei</td>
+                  <td className="p-4"><Badge variant="success">Verified</Badge></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {activeTab === 'sellers' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {sellers.map(s => (
+                <div key={s.id} className="glass-card-static">
+            <div className="flex flex-col gap-2">
+                <h3 className="font-bold text-white">{s.display_name}</h3>
+                <div className="text-sm text-[#94a3b8] space-y-1">
+                    <p>Total Revenue: <span className="text-white">${s.totalRevenue.toFixed(2)}</span></p>
+                    <p>Platform Commission: <span className="text-[#E2B340]">{s.totalCommission.toFixed(6)} ETH</span></p>
+                    <p>Seller Net Earnings: <span className="text-[#10b981]">{(s.totalPayoutEth || 0).toFixed(6)} ETH</span></p>
+                    <p>Total Sales: <span className="text-white">{s.totalSales}</span></p>
+                </div>
+                <div className="mt-4">
+                    <Badge variant="primary">Active Models: {s.activeListings.length}</Badge>
+                </div>
+            </div>
+                </div>
+            ))}
+        </div>
+      )}
 
       <Modal 
         isOpen={!!selectedListing} 
@@ -252,7 +341,7 @@ export const AdminDashboard = () => {
                   <div className="flex gap-2 mt-1">
                     <Badge variant="secondary" className="!text-[10px] uppercase">{selectedListing.type}</Badge>
                     <Badge variant="secondary" className="!text-[10px] uppercase">{selectedListing.category}</Badge>
-                    <span className="text-xs text-[#64748b]">v{selectedListing.version}</span>
+                    {selectedListing.version && <span className="text-xs text-[#64748b]">v{selectedListing.version}</span>}
                   </div>
                 </div>
               </div>
@@ -331,6 +420,8 @@ export const AdminDashboard = () => {
                </div>
             )}
 
+            {/* Re-adding action buttons to the modal content for safety if needed or keep the header ones.
+                Actually, let's keep them here for better UX inside the modal content. */}
             <div className="flex gap-3 pt-4 border-t border-white/[0.04]">
               <Button 
                 variant="secondary"

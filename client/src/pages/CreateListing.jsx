@@ -23,26 +23,54 @@ export const CreateListing = () => {
     buy_price: '',
     trainingDetails: '',
     supportedFramework: '',
-    useCase: '',
-    api_endpoint: ''
+    useCase: ''
   });
 
   useEffect(() => {
+    const fetchExistingListings = async () => {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
+        const res = await fetch(`${apiBase}/listings/mine`, {
+            headers: { 'Authorization': `Bearer ${session.access_token}` }
+        });
+        if (res.ok) {
+            const myListings = await res.json();
+            const existing = myListings.find(l => l.name === searchParams.get('name'));
+            if (existing) {
+                toast.error("You have already listed this model!");
+                navigate('/seller/listings');
+            }
+        }
+    };
+    fetchExistingListings();
+    
     const name = searchParams.get('name');
     const description = searchParams.get('description');
     const category = searchParams.get('category');
     const type = searchParams.get('type');
+    const version = searchParams.get('version');
+    const trainingDetails = searchParams.get('trainingDetails');
+    const supportedFramework = searchParams.get('supportedFramework');
+    const useCase = searchParams.get('useCase');
+    const ipfsHashParam = searchParams.get('ipfsHash');
+    const docHashParam = searchParams.get('instructionDocHash');
 
-    if (name || description || category || type) {
+    if (name || description || category || type || version || trainingDetails || supportedFramework || useCase || ipfsHashParam || docHashParam) {
       setFormData(prev => ({
         ...prev,
         name: name || prev.name,
         description: description || prev.description,
         category: category || prev.category,
-        type: type || prev.type
+        type: type || prev.type,
+        version: version || prev.version,
+        trainingDetails: trainingDetails || prev.trainingDetails,
+        supportedFramework: supportedFramework || prev.supportedFramework,
+        useCase: useCase || prev.useCase
       }));
+      if (ipfsHashParam) setIpfsHash(ipfsHashParam);
+      if (docHashParam) setInstructionDocHash(docHashParam);
     }
-  }, [searchParams]);
+  }, [searchParams, navigate]);
 
   const [file, setFile] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -78,6 +106,8 @@ export const CreateListing = () => {
     }
   };
 
+  const [uploadProgress, setUploadProgress] = useState(0);
+
   const handleUpload = async () => {
     if (!file) {
       toast.error('Please select a file to upload');
@@ -85,6 +115,7 @@ export const CreateListing = () => {
     }
 
     setIsUploading(true);
+    setUploadProgress(0);
 
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -94,29 +125,46 @@ export const CreateListing = () => {
         return;
       }
 
+      // Use XMLHttpRequest to track progress
       const formDataUpload = new FormData();
       formDataUpload.append('file', file);
 
-      const response = await fetch(`${apiBase}/ipfs/upload`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${session.access_token}`
-        },
-        body: formDataUpload
-      });
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${apiBase}/ipfs/upload`, true);
+      xhr.setRequestHeader('Authorization', `Bearer ${session.access_token}`);
 
-      const data = await response.json();
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) {
+          const percentComplete = Math.floor((event.loaded / event.total) * 100);
+          console.log(`DEBUG: Upload Progress: ${percentComplete}%`);
+          setUploadProgress(percentComplete);
+        }
+      };
 
-      if (response.ok) {
-        setIpfsHash(data.ipfsHash);
-        toast.success('File successfully uploaded to IPFS via Pinata');
-      } else {
-        toast.error(data.error || 'IPFS upload failed');
-      }
+      xhr.onload = () => {
+        if (xhr.status === 200) {
+          const data = JSON.parse(xhr.responseText);
+          setIpfsHash(data.ipfsHash);
+          setUploadProgress(100);
+          setIsUploading(false); // Make sure to stop uploading state
+          toast.success('File successfully uploaded!');
+        } else {
+          toast.error('IPFS upload failed');
+          setIsUploading(false);
+          setUploadProgress(0);
+        }
+      };
+
+      xhr.onerror = () => {
+        toast.error('Network error during IPFS upload');
+        setIsUploading(false);
+      };
+
+      xhr.send(formDataUpload);
+
     } catch (err) {
       console.error('Upload error:', err);
       toast.error('Network error during IPFS upload');
-    } finally {
       setIsUploading(false);
     }
   };
@@ -271,6 +319,10 @@ export const CreateListing = () => {
         buy_enabled: !!formData.buy_price,
         capabilities: capabilities,
         showcase_images: showcaseImages,
+        // Persisted columns use snake_case (camelCase form state does not match).
+        training_details: formData.trainingDetails || null,
+        supported_framework: formData.supportedFramework || null,
+        use_case: formData.useCase || null,
       };
 
       const response = await fetch(`${apiBase}/listings`, {
@@ -283,7 +335,7 @@ export const CreateListing = () => {
       });
 
       if (response.ok) {
-        window.scrollTo(0, 0);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
         setShowSuccessModal(true);
       } else {
         const error = await response.json();
@@ -444,21 +496,6 @@ export const CreateListing = () => {
                 </div>
               )}
             </div>
-
-            <div className="mt-4">
-              <Input
-                label="API Endpoint (optional)"
-                name="api_endpoint"
-                type="url"
-                value={formData.api_endpoint}
-                onChange={handleInputChange}
-                placeholder="https://your-service.com/predict"
-              />
-              <p className="text-xs text-[#6B7280] mt-1.5 flex items-center gap-1.5">
-                <Info size={12} className="shrink-0" />
-                Buyers' API keys are validated against this URL via <code className="text-[#F0D060]">POST /api/keys/invoke</code>.
-              </p>
-            </div>
           </div>
 
           {/* ── Capabilities Input ── */}
@@ -598,13 +635,7 @@ export const CreateListing = () => {
                       disabled={!file || isUploading}
                       className="gap-2"
                     >
-                      {isUploading ? (
-                        <>Uploading...</>
-                      ) : (
-                        <>
-                          <FileUp size={16} /> Upload to IPFS
-                        </>
-                      )}
+                      {isUploading ? `Uploading... ${uploadProgress}%` : <> <FileUp size={16} /> Upload to IPFS </>}
                     </Button>
                   </div>
                   {file && <p className="mt-4 text-xs text-[#F0D060] font-medium">Selected: {file.name}</p>}

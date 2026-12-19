@@ -1,13 +1,9 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Link, useSearchParams } from 'react-router-dom';
-import axios from 'axios';
-import { Card } from '../components/ui/Card';
-import { Button } from '../components/ui/Button';
-import { Input } from '../components/ui/Input';
 import { Badge } from '../components/ui/Badge';
 import { Avatar } from '../components/ui/Avatar';
-import { Search, SlidersHorizontal, Star, ArrowUpRight } from 'lucide-react';
+import { Search, SlidersHorizontal, Star } from 'lucide-react';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -82,7 +78,7 @@ const MarketplaceCard = ({ item }) => {
 
 
 export const Marketplace = () => {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   
@@ -93,14 +89,22 @@ export const Marketplace = () => {
     type: searchParams.get('type') || ''
   });
 
-  const categories = ['All', 'General', 'LLM', 'NLP', 'Vision', 'Coding', 'Audio', 'Agents', 'Tools', 'Other'];
+  const categories = ['All', 'LLM', 'Vision', 'Audio', 'Tools', 'Other'];
+
+  // Debounce the search box so typing does not spam the API.
+  const [debouncedSearch, setDebouncedSearch] = useState(searchParams.get('search') || '');
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(filters.search), 350);
+    return () => clearTimeout(timer);
+  }, [filters.search]);
 
   useEffect(() => {
     const fetchListings = async () => {
       try {
         setLoading(true);
         const params = new URLSearchParams();
-        if (filters.search) params.append('search', filters.search);
+        if (debouncedSearch) params.append('search', debouncedSearch);
         if (filters.category !== 'All') params.append('category', filters.category);
         if (filters.type) params.append('type', filters.type);
 
@@ -108,28 +112,31 @@ export const Marketplace = () => {
         const res = await fetch(`${apiBase}/listings?${params.toString()}`);
         if (!res.ok) throw new Error('Fetch failed');
         const data = await res.json();
-        
-        const mappedData = data.map(item => ({
+
+        const mappedData = (Array.isArray(data) ? data : []).map(item => ({
           ...item,
-          short_description: item.description,
+          short_description: item.short_description || item.description,
           rating: item.rating || 0
         }));
-        
+
         setListings(mappedData);
       } catch (err) {
         console.error(err);
+        setListings([]);
       } finally {
         setLoading(false);
       }
     };
 
     fetchListings();
-  }, [filters]);
+  }, [filters.category, filters.type, debouncedSearch]);
 
+  // The server already applies these filters; this keeps the UI responsive while
+  // a request is in flight and guards against stale results.
   const filteredListings = listings.filter(item => {
     if (filters.category !== 'All' && item.category !== filters.category) return false;
     if (filters.type && item.type !== filters.type) return false;
-    if (filters.search && !item.name.toLowerCase().includes(filters.search.toLowerCase())) return false;
+    if (debouncedSearch && !String(item.name || '').toLowerCase().includes(debouncedSearch.toLowerCase())) return false;
     return true;
   });
 

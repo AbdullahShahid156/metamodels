@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Avatar } from '../components/ui/Avatar';
 import { Star, CheckCircle, Clock, ArrowRight, Zap, Loader2, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { InferencePlayground } from '../components/marketplace/InferencePlayground';
 import toast from 'react-hot-toast';
+import { useAuth } from '../context/AuthContext';
+import { supabase } from '../lib/supabaseClient';
 
 export const ModelDetail = () => {
   const { slug } = useParams();
@@ -16,6 +19,33 @@ export const ModelDetail = () => {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeImage, setActiveImage] = useState(0);
+  const { user } = useAuth(); // Added useAuth
+
+  // ... (inside fetchModel)
+  // Inside the Link components for renting/buying:
+  const [hasPurchased, setHasPurchased] = useState(false);
+  
+  // Add this inside ModelDetail component
+  const [showPlayground, setShowPlayground] = useState(false);
+
+  useEffect(() => {
+    const checkPurchaseStatus = async () => {
+        if (!user || !model) return;
+        const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
+        const res = await fetch(`${apiBase}/purchases/mine`, {
+            headers: { 'Authorization': `Bearer ${session.access_token}` }
+        });
+        if (res.ok) {
+            const data = await res.json();
+            const purchased = data.some(p => p.listing_id === model.id && p.is_entitled);
+            setHasPurchased(purchased);
+            setShowPlayground(purchased);
+        }
+    };
+    checkPurchaseStatus();
+  }, [model, user]);
 
   useEffect(() => {
     const fetchModel = async () => {
@@ -32,8 +62,8 @@ export const ModelDetail = () => {
             capabilities: data.capabilities || [],
             showcase_images: data.showcase_images || [],
             profiles: {
-                display_name: data.profiles?.display_name || 'Verified Creator',
-                verified: true,
+                display_name: data.profiles?.display_name || 'Creator',
+                verified: Boolean(data.profiles?.verified),
                 avatar_url: data.profiles?.avatar_url || null
             }
         };
@@ -82,6 +112,8 @@ export const ModelDetail = () => {
   if (!model) return null;
 
   const hasImages = model.showcase_images && model.showcase_images.length > 0;
+  const isOwner = Boolean(user && model.seller_id === user.id);
+  const cannotBuy = hasPurchased || isOwner;
 
   return (
     <motion.div
@@ -126,7 +158,7 @@ export const ModelDetail = () => {
                 <span className="font-semibold text-white">{model.profiles.display_name}</span>
                 {model.profiles.verified && <CheckCircle size={14} className="text-[#E2B340]" />}
               </div>
-              <div className="text-sm text-[#6B7280]">Verified Creator</div>
+              <div className="text-sm text-[#6B7280]">Creator</div>
             </div>
           </motion.div>
 
@@ -249,17 +281,22 @@ export const ModelDetail = () => {
                 </div>
               </motion.div>
             </div>
-            <Link to={`/checkout/${slug}?type=${selectedType}`}>
-              <Button className="w-full text-base py-3 group">
-                Get API Key
-                <ArrowRight size={16} className="ml-2 transition-transform group-hover:translate-x-1" />
-              </Button>
-            </Link>
+            <Button
+              className="w-full text-base py-3 group"
+              onClick={() => navigate(`/checkout/${slug}?type=${selectedType}`)}
+              disabled={cannotBuy}
+            >
+              {isOwner ? 'Your Listing' : hasPurchased ? 'Already Purchased' : 'Get API Key'}
+              <ArrowRight size={16} className="ml-2 transition-transform group-hover:translate-x-1" />
+            </Button>
           </div>
         </motion.div>
       </div>
 
 
+
+      {/* Playground Area */}
+      {(showPlayground || isOwner) && <InferencePlayground model={model} />}
 
       {/* Tabs */}
       <div className="border-b border-white/[0.06] mb-8 overflow-x-auto scrollbar-hide">
@@ -269,7 +306,7 @@ export const ModelDetail = () => {
               key={tab}
               onClick={() => setActiveTab(tab)}
               className={`
-                pb-3.5 px-4 text-sm font-medium capitalize tracking-wide transition-all relative whitespace-nowrap cursor-pointer
+                pb-3.5 px-4 text-sm font-medium capitalize tracking-wide transition-all relative whitespace-nowrap
                 ${activeTab === tab ? 'text-white' : 'text-[#6B7280] hover:text-[#94A3B8]'}
               `}
             >
@@ -346,9 +383,14 @@ export const ModelDetail = () => {
                     <li className="flex items-center gap-2.5"><CheckCircle size={15} className="text-[#E2B340] flex-shrink-0"/> 1M tokens / day limit</li>
                     <li className="flex items-center gap-2.5"><CheckCircle size={15} className="text-[#E2B340] flex-shrink-0"/> Auto-scales on demand</li>
                   </ul>
-                  <Link to={`/checkout/${slug}?type=rent`} className="w-full">
-                    <Button variant="secondary" className="w-full">Rent Now</Button>
-                  </Link>
+                  <Button
+                    variant="secondary"
+                    className="w-full"
+                    disabled={cannotBuy}
+                    onClick={() => navigate(`/checkout/${slug}?type=rent`)}
+                  >
+                    {isOwner ? 'Your Listing' : hasPurchased ? 'Already Purchased' : 'Rent Now'}
+                  </Button>
                 </div>
 
                 <div className="glass-card-static flex flex-col h-full gradient-border">
@@ -362,9 +404,13 @@ export const ModelDetail = () => {
                     <li className="flex items-center gap-2.5"><CheckCircle size={15} className="text-[#E2B340] flex-shrink-0"/> Commercial use allowed</li>
                     <li className="flex items-center gap-2.5"><CheckCircle size={15} className="text-[#E2B340] flex-shrink-0"/> Unlimited inferences</li>
                   </ul>
-                  <Link to={`/checkout/${slug}?type=buy`} className="w-full">
-                    <Button className="w-full">Buy Now</Button>
-                  </Link>
+                  <Button
+                    className="w-full"
+                    disabled={cannotBuy}
+                    onClick={() => navigate(`/checkout/${slug}?type=buy`)}
+                  >
+                    {isOwner ? 'Your Listing' : hasPurchased ? 'Already Purchased' : 'Buy Now'}
+                  </Button>
                 </div>
               </div>
             )}
@@ -413,11 +459,13 @@ export const ModelDetail = () => {
       
       {/* Mobile Sticky CTA */}
       <div className="lg:hidden fixed bottom-6 left-4 right-4 z-20">
-         <Link to={`/checkout/${slug}?type=${selectedType}`}>
-          <Button className="w-full text-base py-4 shadow-[0_-10px_40px_rgba(226,179,64,0.3)]">
-            Get API Key · From ${model.rent_price}
-          </Button>
-        </Link>
+        <Button
+          className="w-full text-base py-4 shadow-[0_-10px_40px_rgba(226,179,64,0.3)]"
+          onClick={() => navigate(`/checkout/${slug}?type=${selectedType}`)}
+          disabled={cannotBuy}
+        >
+          {isOwner ? 'Your Listing — try it below' : hasPurchased ? 'Open in My Purchases' : `Get API Key · From $${model.rent_price}`}
+        </Button>
       </div>
     </motion.div>
   );
