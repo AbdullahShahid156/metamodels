@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="260" viewBox="0 0 1200 260" role="img" aria-label="Server-attested payment verification flow: quote, wallet payment, on-chain tx, server checks, API key">
+  <defs>
+    <linearGradient id="pbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0C0F1A"/>
+      <stop offset="55%" stop-color="#121629"/>
+      <stop offset="100%" stop-color="#1A1430"/>
+    </linearGradient>
+    <linearGradient id="pline" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#E2B340"/>
+      <stop offset="100%" stop-color="#8B8CF8"/>
+    </linearGradient>
+    <radialGradient id="pglowA" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#E2B340" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#E2B340" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pglowB" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#8B8CF8" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#8B8CF8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pshine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="260" rx="20" fill="url(#pbg)"/>
+  <rect x="1" y="1" width="1198" height="258" rx="19" fill="none" stroke="#E2B340" stroke-opacity="0.22"/>
+  <ellipse cx="200" cy="40" rx="240" ry="90" fill="url(#pglowA)"/>
+  <ellipse cx="1020" cy="230" rx="260" ry="100" fill="url(#pglowB)"/>
+
+  <text x="600" y="42" text-anchor="middle" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="5" fill="#8B8CF8">SERVER-ATTESTED PAYMENT VERIFICATION</text>
+
+  <!-- connectors: dashed marching lines -->
+  <path id="pc1" d="M245 150 H365" fill="none" stroke="url(#pline)" stroke-width="2.5" stroke-dasharray="7 9">
+    <animate attributeName="stroke-dashoffset" values="0;-32" dur="1.4s" repeatCount="indefinite"/>
+  </path>
+  <path id="pc2" d="M475 150 H595" fill="none" stroke="url(#pline)" stroke-width="2.5" stroke-dasharray="7 9">
+    <animate attributeName="stroke-dashoffset" values="0;-32" dur="1.4s" begin="0.25s" repeatCount="indefinite"/>
+  </path>
+  <path id="pc3" d="M705 150 H825" fill="none" stroke="url(#pline)" stroke-width="2.5" stroke-dasharray="7 9">
+    <animate attributeName="stroke-dashoffset" values="0;-32" dur="1.4s" begin="0.5s" repeatCount="indefinite"/>
+  </path>
+  <path id="pc4" d="M935 150 H1055" fill="none" stroke="url(#pline)" stroke-width="2.5" stroke-dasharray="7 9">
+    <animate attributeName="stroke-dashoffset" values="0;-32" dur="1.4s" begin="0.75s" repeatCount="indefinite"/>
+  </path>
+
+  <!-- traveling packets -->
+  <circle r="4" fill="#F0D060">
+    <animateMotion dur="1.4s" repeatCount="indefinite" rotate="0"><mpath xlink:href="#pc1" href="#pc1"/></animateMotion>
+  </circle>
+  <circle r="4" fill="#8B8CF8">
+    <animateMotion dur="1.4s" begin="0.25s" repeatCount="indefinite"><mpath xlink:href="#pc2" href="#pc2"/></animateMotion>
+  </circle>
+  <circle r="4" fill="#3FCF8E">
+    <animateMotion dur="1.4s" begin="0.5s" repeatCount="indefinite"><mpath xlink:href="#pc3" href="#pc3"/></animateMotion>
+  </circle>
+  <circle r="4" fill="#E2B340">
+    <animateMotion dur="1.4s" begin="0.75s" repeatCount="indefinite"><mpath xlink:href="#pc4" href="#pc4"/></animateMotion>
+  </circle>
+
+  <!-- node 1: quote -->
+  <g>
+    <rect x="45" y="115" width="200" height="70" rx="14" fill="#151B33" stroke="#E2B340" stroke-opacity="0.75" stroke-width="2"/>
+    <circle cx="67" cy="137" r="11" fill="#E2B340"/>
+    <text x="67" y="142" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="800" fill="#0C0F1A">1</text>
+    <text x="86" y="142" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#F5F5F0">HMAC quote</text>
+    <text x="145" y="168" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#94A3B8">server-priced · 15-min TTL</text>
+    <rect x="45" y="115" width="46" height="70" rx="14" fill="url(#pshine)">
+      <animateTransform attributeName="transform" type="translate" values="-60 0; 260 0" dur="3.5s" begin="0.4s" repeatCount="indefinite"/>
+    </rect>
+  </g>
+
+  <!-- node 2: wallet -->
+  <g>
+    <rect x="275" y="115" width="200" height="70" rx="14" fill="#151B33" stroke="#8B8CF8" stroke-opacity="0.75" stroke-width="2"/>
+    <circle cx="297" cy="137" r="11" fill="#8B8CF8"/>
+    <text x="297" y="142" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="800" fill="#0C0F1A">2</text>
+    <text x="316" y="142" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#F5F5F0">MetaMask</text>
+    <text x="375" y="168" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#94A3B8">pays the exact amount</text>
+  </g>
+
+  <!-- node 3: chain -->
+  <g>
+    <rect x="505" y="115" width="200" height="70" rx="14" fill="#151B33" stroke="#65C2CB" stroke-opacity="0.75" stroke-width="2"/>
+    <circle cx="527" cy="137" r="11" fill="#65C2CB"/>
+    <text x="527" y="142" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="800" fill="#0C0F1A">3</text>
+    <text x="546" y="142" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#F5F5F0">Sepolia tx</text>
+    <text x="605" y="168" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#94A3B8">receipt read from chain</text>
+    <circle cx="693" cy="137" r="4" fill="#3FCF8E">
+      <animate attributeName="opacity" values="0.2;1;0.2" dur="1.6s" repeatCount="indefinite"/>
+    </circle>
+  </g>
+
+  <!-- node 4: verify -->
+  <g>
+    <rect x="735" y="115" width="200" height="70" rx="14" fill="#151B33" stroke="#3FCF8E" stroke-opacity="0.75" stroke-width="2"/>
+    <circle cx="757" cy="137" r="11" fill="#3FCF8E"/>
+    <text x="757" y="142" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="800" fill="#0C0F1A">4</text>
+    <text x="776" y="142" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#F5F5F0">7 checks</text>
+    <text x="835" y="168" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#94A3B8">chain · to · amount · sig · from · status · replay</text>
+  </g>
+
+  <!-- node 5: key -->
+  <g>
+    <rect x="965" y="115" width="200" height="70" rx="14" fill="#151B33" stroke="#E2B340" stroke-opacity="0.75" stroke-width="2"/>
+    <circle cx="987" cy="137" r="11" fill="#E2B340"/>
+    <text x="987" y="142" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="800" fill="#0C0F1A">5</text>
+    <text x="1006" y="142" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="16" font-weight="700" fill="#F5F5F0">API key</text>
+    <text x="1065" y="168" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" fill="#94A3B8">shown once · SHA-256 stored</text>
+  </g>
+
+  <text x="600" y="228" text-anchor="middle" font-family="Consolas, Segoe UI, monospace" font-size="13" fill="#64748B">GET /api/crypto/quote  →  wallet_send  →  eth_getTransactionReceipt  →  POST /api/crypto/verify-crypto</text>
+
+  <rect x="45" y="243" width="1110" height="2.5" rx="1.25" fill="url(#pline)">
+    <animate attributeName="opacity" values="0.35;1;0.35" dur="4s" repeatCount="indefinite"/>
+  </rect>
+</svg>
