@@ -1,7 +1,9 @@
-const { createClient } = require('@supabase/supabase-js');
-require('dotenv').config();
+const { supabaseAdmin } = require('../lib/supabaseAdmin');
 
-// Create middleware to check JWT token from Authorization header using Supabase
+/**
+ * Verifies a Supabase access token and attaches the user + profile.
+ * Uses the service-role client to fetch the profile so RLS cannot hide it.
+ */
 const requireAuth = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -9,34 +11,40 @@ const requireAuth = async (req, res, next) => {
       return res.status(401).json({ error: 'Missing or malformed Authorization header' });
     }
 
-    const token = authHeader.split(' ')[1];
+    const token = authHeader.slice('Bearer '.length).trim();
+    if (!token) {
+      return res.status(401).json({ error: 'Missing access token' });
+    }
 
-    // Initialize an anonymous client to verify the user's specific token
-    const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_ANON_KEY, {
-      global: {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
-      }
-    });
-
-    const { data: { user }, error } = await supabase.auth.getUser();
-
+    const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
     if (error || !user) {
       return res.status(401).json({ error: 'Invalid or expired token' });
     }
 
     req.user = user;
-    
-    // optionally fetch profile to attach role
-    const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-    req.profile = profile;
+
+    const { data: profile } = await supabaseAdmin
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .single();
+    req.profile = profile || null;
 
     next();
   } catch (err) {
     console.error('Auth middleware error:', err);
     res.status(500).json({ error: 'Internal server error during auth' });
   }
+};
+
+/**
+ * Optional authentication: attaches the user when a valid token is present,
+ * but never rejects anonymous requests.
+ */
+const optionalAuth = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return next();
+  return requireAuth(req, res, next);
 };
 
 const requireSeller = (req, res, next) => {
@@ -60,4 +68,4 @@ const requireAdmin = (req, res, next) => {
   next();
 };
 
-module.exports = { requireAuth, requireSeller, requireBuyer, requireAdmin };
+module.exports = { requireAuth, optionalAuth, requireSeller, requireBuyer, requireAdmin };

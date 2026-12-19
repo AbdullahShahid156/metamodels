@@ -1,8 +1,8 @@
 const express = require('express');
 const router = express.Router();
-const crypto = require('crypto');
 const { requireAuth, requireSeller } = require('../middleware/authMiddleware');
 const { supabaseAdmin } = require('../lib/supabaseAdmin');
+const { createApiKey } = require('../lib/apiKey');
 
 // GET /api/apikeys/:listingId - seller views keys for a listing
 router.get('/:listingId', requireAuth, requireSeller, async (req, res) => {
@@ -22,12 +22,12 @@ router.get('/:listingId', requireAuth, requireSeller, async (req, res) => {
 
     const { data: keys, error: keysError } = await supabaseAdmin
       .from('api_keys')
-      .select('*')
+      .select('id, listing_id, key_preview, expiry_date, usage_limit, usage_count, is_active, created_at')
       .eq('listing_id', listingId)
       .order('created_at', { ascending: false });
 
     if (keysError) throw keysError;
-    res.json(keys);
+    res.json(keys || []);
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to fetch API keys' });
@@ -49,27 +49,26 @@ router.post('/generate', requireAuth, requireSeller, async (req, res) => {
       return res.status(403).json({ error: 'Not authorized' });
     }
 
-    const rawApiKey = 'nm_sel_' + crypto.randomBytes(24).toString('hex');
-    const keyPreview = rawApiKey.slice(0, 15) + '...';
+    const apiKey = createApiKey('nm_sel');
     
     const keyData = {
       seller_id: req.user.id,
       listing_id,
-      key_hash: rawApiKey, // Mock hash
-      key_preview: keyPreview,
+      key_hash: apiKey.hash,
+      key_preview: apiKey.preview,
       expiry_date: expiry_days ? new Date(Date.now() + expiry_days * 24 * 60 * 60 * 1000).toISOString() : null,
       usage_limit: usage_limit || null,
       is_active: true
     };
 
-    const { data: apiKey, error } = await supabaseAdmin
+    const { data: storedKey, error } = await supabaseAdmin
       .from('api_keys')
       .insert([keyData])
-      .select()
+      .select('id, listing_id, key_preview, expiry_date, usage_limit, usage_count, is_active, created_at')
       .single();
 
     if (error) throw error;
-    res.status(201).json({ apiKey, rawApiKey });
+    res.status(201).json({ apiKey: storedKey, rawApiKey: apiKey.raw });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Failed to generate API key' });
