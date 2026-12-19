@@ -11,8 +11,11 @@ router.post('/', requireAuth, requireBuyer, async (req, res) => {
     if (!purchase_id || !listing_id || !rating) {
       return res.status(400).json({ error: 'purchase_id, listing_id, and rating are required.' });
     }
-    if (rating < 1 || rating > 5) {
+    if (!Number.isInteger(Number(rating)) || Number(rating) < 1 || Number(rating) > 5) {
       return res.status(400).json({ error: 'Rating must be between 1 and 5.' });
+    }
+    if (body && String(body).length > 2000) {
+      return res.status(400).json({ error: 'Review text must be at most 2000 characters.' });
     }
 
     // Verify the purchase belongs to this user
@@ -25,6 +28,11 @@ router.post('/', requireAuth, requireBuyer, async (req, res) => {
 
     if (purchaseError || !purchase) {
       return res.status(404).json({ error: 'Purchase not found or not yours.' });
+    }
+
+    // A review must be attached to the listing that was actually purchased.
+    if (purchase.listing_id !== listing_id) {
+      return res.status(400).json({ error: 'This purchase does not belong to that listing.' });
     }
 
     // Check if a review already exists for this purchase
@@ -45,8 +53,8 @@ router.post('/', requireAuth, requireBuyer, async (req, res) => {
         buyer_id: req.user.id,
         listing_id,
         purchase_id,
-        rating: parseInt(rating),
-        body: body || null
+        rating: Number(rating),
+        body: body ? String(body).trim() : null
       }])
       .select()
       .single();
@@ -59,13 +67,16 @@ router.post('/', requireAuth, requireBuyer, async (req, res) => {
       .select('rating')
       .eq('listing_id', listing_id);
 
-    const avgRating = allReviews.reduce((sum, r) => sum + r.rating, 0) / allReviews.length;
+    const reviews = allReviews || [];
+    const avgRating = reviews.length
+      ? reviews.reduce((sum, item) => sum + item.rating, 0) / reviews.length
+      : 0;
 
     await supabaseAdmin
       .from('listings')
-      .update({ 
-        rating: parseFloat(avgRating.toFixed(1)), 
-        total_reviews: allReviews.length 
+      .update({
+        rating: parseFloat(avgRating.toFixed(1)),
+        total_reviews: reviews.length
       })
       .eq('id', listing_id);
 
@@ -83,12 +94,13 @@ router.get('/:listing_id', async (req, res) => {
       .from('reviews')
       .select('*, profiles(display_name, avatar_url)')
       .eq('listing_id', req.params.listing_id)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(100);
 
     if (error) throw error;
-    res.json(reviews);
+    res.json(reviews || []);
   } catch (err) {
-    console.error(err);
+    console.error('Fetch reviews error:', err);
     res.status(500).json({ error: 'Failed to fetch reviews' });
   }
 });
