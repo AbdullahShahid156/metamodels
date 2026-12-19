@@ -1,37 +1,45 @@
 # Dependencies
 node_modules/
+server/node_modules/
+client/node_modules/
 
-# Environment files (secrets — never commit)
+# Environment secrets
 .env
 .env.*
 !.env.example
+server/.env
+client/.env
 
 # Build output
 dist/
 client/dist/
+build/
+*.local
+
+# Model files (large, fetched from IPFS on demand)
+server/models/*.gguf
+server/models/*.part
+*.gguf
+
+# Logs / dumps
+*.log
+npm-debug.log*
+build_errors.txt
+build_out.txt
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Supabase CLI
+supabase/.temp/
 
 # Python cache (agent skill scripts)
 __pycache__/
 *.pyc
 
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# Editor & OS
-.vscode/*
-!.vscode/extensions.json
-.idea/
-.DS_Store
-*.sw?
-
-# Orphan root lockfile (no root package.json exists)
-/package-lock.json
-
-# Stale local build reports
-client/build_errors.txt
-client/build_out.txt
+# Backup archives (never commit)
+*.rar
+*.7z
